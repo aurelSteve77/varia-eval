@@ -24,7 +24,7 @@ in the same harness, and a frontier model in the same harness.
 src/varia_eval/
 ├── baselines/heuristic.py   # price / volume decomposition baseline
 ├── metrics.py               # summary metrics from scored episodes
-├── runner.py                # run an agent over a split (TODO)
+├── runner.py                # run the heuristic or a model over a split, resumable
 └── cli.py                   # varia-eval run
 ```
 
@@ -44,13 +44,16 @@ Working on `varia-common` at the same time? Keep both clones side by side and ru
 ## Usage
 
 ```bash
-uv run varia-eval run ../varia-env/bench/test_id.jsonl --agent heuristic
-uv sync --extra agent && uv run varia-eval run bench/test_id.jsonl --agent Qwen/Qwen3-1.7B
+uv run varia-eval run ../varia-env/bench/olist/dev.jsonl --agent heuristic --out runs/heuristic
+# a model served at an OpenAI-compatible URL (vLLM, or varia-harness serve-local)
+uv sync --extra agent
+uv run varia-eval run ../varia-env/bench/olist/dev.jsonl --agent Qwen/Qwen3.5-2B \
+    --base-url http://127.0.0.1:8000/v1 --out runs/qwen35-2b
 ```
 
 ## Status
 
-Scaffold. Phase 0 onwards (baselines), phase 5 (full ablation table).
+Phase 0: heuristic baseline and model runs through varia-harness, episodes written as they finish (an interrupted run resumes). Results: [docs/phase0.md](docs/phase0.md).
 
 ## Development
 
