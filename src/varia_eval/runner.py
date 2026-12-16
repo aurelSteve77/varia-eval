@@ -87,13 +87,33 @@ def run_heuristic(bench: Path, record: TaskRecord) -> Episode:
     return episode
 
 
+def run_analyst(bench: Path, record: TaskRecord, tool_budget: int) -> Episode:
+    """varia-harness's scripted drill-down analyst: no model, real tool calls."""
+    from varia_harness.analyst import run_analyst as analyst
+    from varia_harness.config import HarnessConfig
+
+    config = HarnessConfig(tool_budget=tool_budget)
+    directory = task_dir(bench, record)
+    episode: Episode = analyst(
+        directory, record.spec.task_id, record.spec.question, config, gold=record.gold
+    )
+    return episode
+
+
 async def run_agent(
-    bench: Path, record: TaskRecord, model: str, base_url: str, tool_budget: int
+    bench: Path,
+    record: TaskRecord,
+    model: str,
+    base_url: str,
+    tool_budget: int,
+    reasoning_effort: str | None = None,
 ) -> Episode:
     from varia_harness.config import HarnessConfig
     from varia_harness.episode import run_episode
 
-    config = HarnessConfig(model=model, base_url=base_url, tool_budget=tool_budget)
+    config = HarnessConfig(
+        model=model, base_url=base_url, tool_budget=tool_budget, reasoning_effort=reasoning_effort
+    )
     episode: Episode = await run_episode(
         task_dir(bench, record), record.spec.task_id, record.spec.question, config, gold=record.gold
     )
@@ -108,8 +128,10 @@ def run_split(
     base_url: str = "http://localhost:8000/v1",
     tool_budget: int = 30,
     limit: int | None = None,
+    reasoning_effort: str | None = None,
 ) -> tuple[Summary, dict[str, Summary]]:
-    """Evaluate ``agent`` (``heuristic`` or a model name served at ``base_url``) on ``bench``.
+    """Evaluate ``agent`` on ``bench``: ``heuristic``, ``analyst`` (scripted drill-down through
+    the harness tools) or a model name served at ``base_url``.
 
     Returns the overall summary and one summary per difficulty level, both also written to
     ``summary.json`` (overall metrics at the top level, levels under ``by_level``).
@@ -127,8 +149,12 @@ def run_split(
         started = time.perf_counter()
         if agent == "heuristic":
             episode = run_heuristic(bench, record)
+        elif agent == "analyst":
+            episode = run_analyst(bench, record, tool_budget)
         else:
-            episode = asyncio.run(run_agent(bench, record, agent, base_url, tool_budget))
+            episode = asyncio.run(
+                run_agent(bench, record, agent, base_url, tool_budget, reasoning_effort)
+            )
         episodes.append(episode)
         with path.open("a", encoding="utf-8") as f:
             f.write(episode.model_dump_json() + "\n")
