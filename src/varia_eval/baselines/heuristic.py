@@ -47,16 +47,21 @@ def price_volume_effects(
 
 
 def heuristic_answer(effects: list[SegmentEffects], noise_threshold: float) -> AgentAnswer:
-    """Name the largest single effect, or ``none`` if nothing exceeds the noise threshold."""
-    candidates = [(abs(e.price_effect), "price", e.segment, e.price_effect) for e in effects] + [
-        (abs(e.volume_effect), "volume", e.segment, e.volume_effect) for e in effects
+    """Name the largest single effect, or ``none`` if nothing exceeds the noise threshold.
+
+    The impact is the segment's whole variance (price + volume effect = actual - budget): a
+    volume change also moves the segment's average price (the orders lost are not average ones),
+    so the volume effect alone misses part of the revenue impact.
+    """
+    candidates = [(abs(e.price_effect), "price", e) for e in effects] + [
+        (abs(e.volume_effect), "volume", e) for e in effects
     ]
-    size, node, segment, impact = max(candidates, key=lambda c: c[0])
+    size, node, top = max(candidates, key=lambda c: c[0])
     if size < noise_threshold:
         return AgentAnswer(verdict=Verdict.NONE, explanation="No effect above noise.")
     return AgentAnswer(
         verdict=Verdict.BUSINESS,
-        cause=CauseClaim(node=node, segment=segment),
-        impact_eur=impact,
-        explanation=f"Largest {node} effect in {segment}.",
+        cause=CauseClaim(node=node, segment=top.segment),
+        impact_eur=top.price_effect + top.volume_effect,
+        explanation=f"Largest {node} effect in {top.segment}.",
     )

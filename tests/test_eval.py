@@ -22,6 +22,16 @@ def test_heuristic_finds_price_drop() -> None:
     assert answer.impact_eur == pytest.approx(-10.0)
 
 
+def test_heuristic_impact_is_whole_segment_variance() -> None:
+    """Fewer, pricier orders: the volume effect leads, the impact is actual - budget."""
+    budget = pl.DataFrame({"region": ["North"], "quantity": [10.0], "amount": [100.0]})
+    actual = pl.DataFrame({"region": ["North"], "quantity": [8.0], "amount": [90.0]})
+    effects = price_volume_effects(budget, actual, ["region"])
+    answer = heuristic_answer(effects, noise_threshold=1.0)
+    assert answer.cause is not None and answer.cause.node == "volume"
+    assert answer.impact_eur == pytest.approx(-10.0)
+
+
 def test_heuristic_says_none_under_noise() -> None:
     frame = pl.DataFrame({"region": ["North"], "quantity": [10.0], "amount": [100.0]})
     effects = price_volume_effects(frame, frame, ["region"])
