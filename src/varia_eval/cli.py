@@ -30,10 +30,14 @@ def run(
     limit: int | None = typer.Option(None),
 ) -> None:
     """Evaluate one agent on one split and print the summary."""
-    summary = run_split(bench, agent, out, base_url=base_url, tool_budget=tool_budget, limit=limit)
-    table = Table("metric", "value")
-    for key, value in asdict(summary).items():
-        table.add_row(key, f"{value:.3f}" if isinstance(value, float) else str(value))
+    summary, by_level = run_split(
+        bench, agent, out, base_url=base_url, tool_budget=tool_budget, limit=limit
+    )
+    columns = {"all": summary} | (by_level if len(by_level) > 1 else {})
+    table = Table("metric", *columns)
+    for key in asdict(summary):
+        cells = [asdict(s)[key] for s in columns.values()]
+        table.add_row(key, *(f"{v:.3f}" if isinstance(v, float) else str(v) for v in cells))
     console.print(table)
 
 

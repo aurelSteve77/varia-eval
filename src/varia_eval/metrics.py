@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from varia_common.episode import Episode
-from varia_common.task import GoldAnswer
+from varia_common.task import Difficulty, GoldAnswer
 from varia_common.taxonomy import Verdict
 
 GROUNDED_THRESHOLD = 0.67
@@ -42,3 +42,26 @@ def summarize(episodes: Sequence[Episode], golds: dict[str, GoldAnswer]) -> Summ
         false_alarm_rate=len(false_alarms) / len(controls) if controls else 0.0,
         mean_tool_calls=sum(e.n_tool_calls for e in scored) / n,
     )
+
+
+def difficulty_label(difficulty: Difficulty) -> str:
+    """Short label of the knobs that tell curriculum levels apart (the level name is not stored
+    in the task record)."""
+    return (
+        f"tables={difficulty.n_tables} distractors={difficulty.n_distractors} "
+        f"causes={difficulty.n_causes}"
+    )
+
+
+def summarize_by(
+    episodes: Sequence[Episode], golds: dict[str, GoldAnswer], labels: dict[str, str]
+) -> dict[str, Summary]:
+    """One summary per label (e.g. per difficulty level); ``labels`` maps task id -> label."""
+    groups: dict[str, list[Episode]] = {}
+    for episode in episodes:
+        groups.setdefault(labels[episode.task_id], []).append(episode)
+    return {
+        label: summarize(group, golds)
+        for label, group in sorted(groups.items())
+        if any(e.reward is not None for e in group)
+    }

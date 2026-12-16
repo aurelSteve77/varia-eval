@@ -18,7 +18,7 @@ from varia_common.scoring import compute_reward
 from varia_common.task import EvidenceKind, EvidenceRef, GoldAnswer, TaskRecord
 
 from varia_eval.baselines.heuristic import heuristic_answer, price_volume_effects
-from varia_eval.metrics import Summary, summarize
+from varia_eval.metrics import Summary, difficulty_label, summarize, summarize_by
 
 HEURISTIC_NOISE_SHARE = 0.01
 """Effects smaller than this share of the budget are treated as noise (same as varia-env)."""
@@ -108,8 +108,12 @@ def run_split(
     base_url: str = "http://localhost:8000/v1",
     tool_budget: int = 30,
     limit: int | None = None,
-) -> Summary:
-    """Evaluate ``agent`` (``heuristic`` or a model name served at ``base_url``) on ``bench``."""
+) -> tuple[Summary, dict[str, Summary]]:
+    """Evaluate ``agent`` (``heuristic`` or a model name served at ``base_url``) on ``bench``.
+
+    Returns the overall summary and one summary per difficulty level, both also written to
+    ``summary.json`` (overall metrics at the top level, levels under ``by_level``).
+    """
     records = list(read_jsonl(bench, TaskRecord))[:limit]
     golds: dict[str, GoldAnswer] = {r.spec.task_id: r.gold for r in records if r.gold}
     out.mkdir(parents=True, exist_ok=True)
@@ -135,5 +139,8 @@ def run_split(
             flush=True,
         )
     summary = summarize(episodes, golds)
-    (out / "summary.json").write_text(json.dumps(asdict(summary), indent=2), encoding="utf-8")
-    return summary
+    labels = {r.spec.task_id: difficulty_label(r.meta.difficulty) for r in records}
+    by_level = summarize_by(episodes, golds, labels)
+    report = asdict(summary) | {"by_level": {k: asdict(v) for k, v in by_level.items()}}
+    (out / "summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    return summary, by_level
